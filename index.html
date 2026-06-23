@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sales Performance Dashboard — June 2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<header class="hdr">
+  <div>
+    <div class="hdr-logo">Sales Performance Dashboard</div>
+    <div class="hdr-sub">June 2026 &nbsp;·&nbsp; MTD Sales vs Target</div>
+  </div>
+  <div class="hdr-badges">
+    <span class="badge badge-b" id="hdr-h1ach">H1 Achieved: 79.2%</span>
+    <span class="badge badge-r" id="hdr-h1var">H1 Variance: -459M</span>
+    <span class="badge badge-g" id="hdr-cov">Coverage: 15,227 calls</span>
+  </div>
+  <label class="upload-pill" id="uploadPill">
+    <span>📂</span><span id="uploadLabel">Upload Excel</span>
+    <input type="file" id="fileInput" accept=".xlsx,.xls" onclick="this.value=null" onchange="handleFile(this.files[0])">
+  </label>
+  <button class="save-btn" id="saveBtn" onclick="saveDashboard()" title="Save dashboard with current data baked in">💾 Save</button>
+</header>
+
+<!-- ── SHELL ── -->
+<div class="shell">
+
+  <!-- ── SIDEBAR ── -->
+  <nav class="nav" id="mainNav">
+    <div class="nav-section">Views</div>
+    <button class="nav-btn active" data-page="overview" onclick="showPage('overview',this)">
+      <span class="nav-icon">📊</span><span>Overview</span>
+    </button>
+    <button class="nav-btn" data-page="ytd" onclick="showPage('ytd',this)">
+      <span class="nav-icon">📈</span><span>YTD Performance</span>
+    </button>
+    <button class="nav-btn" data-page="coverage" onclick="showPage('coverage',this)">
+      <span class="nav-icon">📞</span><span>Coverage</span>
+    </button>
+    <button class="nav-btn" data-page="profitability" onclick="showPage('profitability',this)">
+      <span class="nav-icon">💰</span><span>Profitability</span>
+    </button>
+    <button class="nav-btn" data-page="stock" onclick="showPage('stock',this)">
+      <span class="nav-icon">📦</span><span>Stock Balance</span>
+    </button>
+    <button class="nav-btn" data-page="h1" onclick="showPage('h1',this)">
+      <span class="nav-icon">🎯</span><span>H1 Balances</span>
+    </button>
+    <div class="nav-divider"></div>
+    <div class="nav-section">Principal</div>
+    <button class="nav-principal-btn active" onclick="selectAll()" id="nav-all">
+      <span>All Principals</span>
+    </button>
+    <div class="nav-principal-list" id="navPrincipalList"></div>
+  </nav>
+
+  <!-- ── PAGES ── -->
+  <div class="pages" id="pages">
+
+    <!-- ── PAGE: OVERVIEW ── -->
+    <div class="page active" id="page-overview">
+      <div class="page-hdr">
+        <div><div class="page-title" id="ov-title">Portfolio Overview</div><div class="page-sub" id="ov-sub">All 14 principals · June 2026</div></div>
+        <div class="page-actions"><button class="clear-btn" onclick="clearSelection()">✕ Clear</button></div>
+      </div>
+      <div class="summary-bar">
+        <span id="sb-on"><span class="dot" style="background:#1FD06B;color:#1FD06B"></span>On target ≥100%: 3</span>
+        <span id="sb-at"><span class="dot" style="background:#FFA826;color:#FFA826"></span>At risk 50–99%: 5</span>
+        <span id="sb-bl"><span class="dot" style="background:#FF5C7A;color:#FF5C7A"></span>Below &lt;50%: 2</span>
+        <span id="sb-nt"><span class="dot" style="background:#9D4DFF;color:#9D4DFF"></span>No target: 4</span>
+        <span id="sb-mt" style="margin-left:auto">MTD: 191.8M · GP: 15.7M · Stock: 207.2M</span>
+      </div>
+      <div class="kpi-row" id="ov-kpis"></div>
+      <div class="g2" style="margin-bottom:14px">
+        <div class="card"><div class="card-title">MTD Revenue rank</div><div id="ov-rank"></div></div>
+        <div class="card"><div class="card-title">MTD target achievement</div><div style="position:relative;height:240px"><canvas id="ov-ach-chart"></canvas></div></div>
+      </div>
+      <div class="g2">
+        <div class="card" id="ov-insights-card"><div class="card-title">Insights & commentary</div><div class="ins-grid" id="ov-insights"></div></div>
+        <div class="card"><div class="card-title" id="ov-tbl-title">Performance table</div><div class="tbl-wrap"><table class="tbl" id="ov-table"></table></div></div>
+      </div>
+    </div>
+
+    <!-- ── PAGE: YTD ── -->
+    <div class="page" id="page-ytd">
+      <div class="page-hdr">
+        <div><div class="page-title">YTD Performance</div><div class="page-sub" id="ytd-sub">Year-to-date actuals vs targets</div></div>
+      </div>
+      <div class="ytd-grid" id="ytd-kpis"></div>
+      <div class="g2" style="margin-bottom:14px">
+        <div class="card"><div class="card-title">YTD revenue contribution</div><div id="ytd-legend" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;font-size:11px;color:var(--text-sec)"></div><div style="position:relative;height:200px"><canvas id="ytd-donut"></canvas></div></div>
+        <div class="card"><div class="card-title">YTD target vs actual</div><div style="position:relative;height:200px"><canvas id="ytd-bar"></canvas></div></div>
+      </div>
+      <div class="card"><div class="card-title">YTD scorecard</div><div class="tbl-wrap"><table class="tbl" id="ytd-tbl"></table></div></div>
+    </div>
+
+    <!-- ── PAGE: COVERAGE ── -->
+    <div class="page" id="page-coverage">
+      <div class="page-hdr">
+        <div><div class="page-title">Coverage & Productivity</div><div class="page-sub" id="cov-sub">YTD call coverage across principals</div></div>
+      </div>
+      <div class="ytd-grid" id="cov-kpis"></div>
+      <div class="g2" style="margin-bottom:14px">
+        <div class="card"><div class="card-title">YTD calls vs productive</div><div style="position:relative;height:220px"><canvas id="cov-bar"></canvas></div></div>
+        <div class="card"><div class="card-title">Productivity %</div><div style="position:relative;height:220px"><canvas id="cov-prod"></canvas></div></div>
+      </div>
+      <div class="card"><div class="card-title">Coverage scorecard</div><div class="tbl-wrap"><table class="tbl" id="cov-tbl"></table></div></div>
+    </div>
+
+    <!-- ── PAGE: PROFITABILITY ── -->
+    <div class="page" id="page-profitability">
+      <div class="page-hdr">
+        <div><div class="page-title">Profitability</div><div class="page-sub" id="prof-sub">Gross profit & margin analysis</div></div>
+      </div>
+      <div class="ytd-grid" id="prof-kpis"></div>
+      <div class="card" style="margin-bottom:14px"><div class="card-title">Gross margin % by principal</div><div style="position:relative;height:220px"><canvas id="prof-bar"></canvas></div></div>
+      <div class="card"><div class="card-title">Profitability scorecard</div><div class="tbl-wrap"><table class="tbl" id="prof-tbl"></table></div></div>
+    </div>
+
+    <!-- ── PAGE: STOCK ── -->
+    <div class="page" id="page-stock">
+      <div class="page-hdr">
+        <div><div class="page-title">Stock Balances</div><div class="page-sub" id="stock-sub">Opening stock, cover days & reorder status</div></div>
+      </div>
+      <div class="ytd-grid" id="stock-kpis"></div>
+      <div class="card" style="margin-bottom:14px"><div class="card-title">Days of stock cover by principal</div><div style="position:relative;height:220px"><canvas id="stock-bar"></canvas></div></div>
+      <div class="card"><div class="card-title">Stock scorecard</div><div class="tbl-wrap"><table class="tbl" id="stock-tbl"></table></div></div>
+    </div>
+
+    <!-- ── PAGE: H1 BALANCES ── -->
+    <div class="page" id="page-h1">
+      <div class="page-hdr">
+        <div><div class="page-title">H1 Balances & Target Gap</div><div class="page-sub" id="h1-sub">Balance of month, H1 mission vs actuals</div></div>
+      </div>
+      <div class="ytd-grid" id="h1-kpis"></div>
+      <div class="card" style="margin-bottom:14px"><div class="card-title">Balance of month by principal</div><div style="position:relative;height:240px"><canvas id="h1-bar"></canvas></div></div>
+      <div class="card"><div class="card-title">H1 scorecard</div><div class="tbl-wrap"><table class="tbl" id="h1-tbl"></table></div></div>
+    </div>
+
+  </div><!-- /pages -->
+</div><!-- /shell -->
+
+<script>
+/* ═══════════════════════════════════════════
+   DATA  (seed — replaced on file upload)
+═══════════════════════════════════════════ */
+let principals = [
+  {"name":"EABL-Nyeri","fullTarget":960401342,"currentMonthTarget":80401342,"mtdTarget":48240805,"mtdRev":52194331,"achFull":64.9,"achMTD":100,"balMonth":-28207011,"revLMSP":84890676,"revLYSP":343701,"mom":20.3,"yoy":25054.0,"ytdRev":422772137,"ytdVariance":-537629205,"ytdVsTarget":44.0,"avgSales":82639951,"h1Mission":480401342,"h1Sales":422772137,"h1Variance":-57629205,"h1Achieved":88.0,"grossProfit":2931448,"grossMarginPct":5.6,"ytdCoverage":451,"productiveCalls":353,"productivityPct":78.3,"stockVolume":12543.2,"stockValue":36359326,"rrWeekValue":18077489,"daysStock":25.0,"stockAction":"🟢 OK"},
+  {"name":"Unilever-Nairobi","fullTarget":74840665,"currentMonthTarget":6500000,"mtdTarget":3900000,"mtdRev":5173910,"achFull":79.6,"achMTD":100,"balMonth":-1326090,"revLMSP":7933796,"revLYSP":984383,"mom":72.4,"yoy":2182.9,"ytdRev":34348781,"ytdVariance":-40491884,"ytdVsTarget":45.9,"avgSales":6844629,"h1Mission":35840665,"h1Sales":34348781,"h1Variance":-1491884,"h1Achieved":95.8,"grossProfit":480256,"grossMarginPct":9.3,"ytdCoverage":247,"productiveCalls":236,"productivityPct":95.5,"stockVolume":1868.4,"stockValue":4034181,"rrWeekValue":1931952,"daysStock":15.5,"stockAction":"🟢 OK"},
+  {"name":"Mars-Nairobi","fullTarget":1106915869,"currentMonthTarget":80000000,"mtdTarget":48000000,"mtdRev":53318937,"achFull":66.6,"achMTD":100,"balMonth":-26681063,"revLMSP":64707713,"revLYSP":70752631,"mom":25.8,"yoy":-9.8,"ytdRev":389869617,"ytdVariance":-717046252,"ytdVsTarget":35.2,"avgSales":77870383,"h1Mission":527466291,"h1Sales":389869617,"h1Variance":-137596674,"h1Achieved":73.9,"grossProfit":5665270,"grossMarginPct":10.6,"ytdCoverage":1024,"productiveCalls":502,"productivityPct":49.0,"stockVolume":7724.1,"stockValue":40338203,"rrWeekValue":19749735,"daysStock":16.2,"stockAction":"🟢 OK"},
+  {"name":"Upfield-Nairobi","fullTarget":450563193,"currentMonthTarget":45000000,"mtdTarget":27000000,"mtdRev":23089643,"achFull":51.3,"achMTD":85.5,"balMonth":-21910357,"revLMSP":34475074,"revLYSP":38768517,"mom":21.4,"yoy":10.7,"ytdRev":189909436,"ytdVariance":-260653757,"ytdVsTarget":42.1,"avgSales":37291735,"h1Mission":208687813,"h1Sales":189909436,"h1Variance":-18778378,"h1Achieved":91.0,"grossProfit":2007028,"grossMarginPct":8.7,"ytdCoverage":3158,"productiveCalls":3158,"productivityPct":100,"stockVolume":15567.6,"stockValue":46293667,"rrWeekValue":9668227,"daysStock":37.2,"stockAction":"🟢 OK"},
+  {"name":"Weetabix-Nairobi","fullTarget":200114523,"currentMonthTarget":15000000,"mtdTarget":9000000,"mtdRev":6763837,"achFull":45.1,"achMTD":75.2,"balMonth":-8236163,"revLMSP":13122226,"revLYSP":16341729,"mom":71.6,"yoy":-12.2,"ytdRev":65250893,"ytdVariance":-134863630,"ytdVsTarget":32.6,"avgSales":12916718,"h1Mission":93973808,"h1Sales":65250893,"h1Variance":-28722914,"h1Achieved":69.4,"grossProfit":773161,"grossMarginPct":11.4,"ytdCoverage":886,"productiveCalls":886,"productivityPct":100,"stockVolume":10834.7,"stockValue":9295822,"rrWeekValue":3373770,"daysStock":19.8,"stockAction":"🟢 OK"},
+  {"name":"Suntory-Nairobi","fullTarget":361752008,"currentMonthTarget":28000000,"mtdTarget":16800000,"mtdRev":12522232,"achFull":44.7,"achMTD":74.5,"balMonth":-15477768,"revLMSP":19023053,"revLYSP":14026195,"mom":25.2,"yoy":3.7,"ytdRev":123002607,"ytdVariance":-238749401,"ytdVsTarget":34.0,"avgSales":24158022,"h1Mission":173063813,"h1Sales":123002607,"h1Variance":-50061206,"h1Achieved":71.1,"grossProfit":1039533,"grossMarginPct":8.3,"ytdCoverage":4146,"productiveCalls":2859,"productivityPct":69.0,"stockVolume":847.1,"stockValue":1295312,"rrWeekValue":6263191,"daysStock":1.9,"stockAction":"🔴 Out of Stock - To Order"},
+  {"name":"Tropikal-Nairobi","fullTarget":59053702,"currentMonthTarget":3800000,"mtdTarget":2280000,"mtdRev":1628233,"achFull":42.8,"achMTD":71.4,"balMonth":-2171767,"revLMSP":3715876,"revLYSP":2880269,"mom":-12.8,"yoy":4.5,"ytdRev":19736176,"ytdVariance":-39317526,"ytdVsTarget":33.4,"avgSales":3932533,"h1Mission":26798522,"h1Sales":19736176,"h1Variance":-7062346,"h1Achieved":73.6,"grossProfit":195886,"grossMarginPct":12.0,"ytdCoverage":640,"productiveCalls":322,"productivityPct":50.3,"stockVolume":1730.8,"stockValue":6010751,"rrWeekValue":1042717,"daysStock":49.1,"stockAction":"🟢 OK"},
+  {"name":"EABL-Nyahururu","fullTarget":1006240986,"currentMonthTarget":79598658,"mtdTarget":47759195,"mtdRev":31436501,"achFull":39.5,"achMTD":65.8,"balMonth":-48162157,"revLMSP":63521108,"revLYSP":72018689,"mom":-1.9,"yoy":-8.9,"ytdRev":377856250,"ytdVariance":-628384736,"ytdVsTarget":37.6,"avgSales":73773714,"h1Mission":465299578,"h1Sales":377856250,"h1Variance":-87443328,"h1Achieved":81.2,"grossProfit":1910263,"grossMarginPct":6.1,"ytdCoverage":327,"productiveCalls":293,"productivityPct":89.6,"stockVolume":12045.7,"stockValue":46185582,"rrWeekValue":16551795,"daysStock":28.9,"stockAction":"🟢 OK"},
+  {"name":"Bic-Nairobi","fullTarget":12050749,"currentMonthTarget":1000000,"mtdTarget":600000,"mtdRev":295092,"achFull":29.5,"achMTD":49.2,"balMonth":-704908,"revLMSP":1261971,"revLYSP":74375,"mom":-13.1,"yoy":5893.0,"ytdRev":4457329,"ytdVariance":-7593420,"ytdVsTarget":37.0,"avgSales":887591,"h1Mission":5814481,"h1Sales":4457329,"h1Variance":-1357152,"h1Achieved":76.7,"grossProfit":31984,"grossMarginPct":10.8,"ytdCoverage":874,"productiveCalls":797,"productivityPct":91.2,"stockVolume":302.1,"stockValue":1188068,"rrWeekValue":252566,"daysStock":27.2,"stockAction":"🟢 OK"},
+  {"name":"Unilever-Nyeri","fullTarget":286101606,"currentMonthTarget":18500000,"mtdTarget":11100000,"mtdRev":4684045,"achFull":25.3,"achMTD":42.2,"balMonth":-13815955,"revLMSP":18371092,"revLYSP":0,"mom":-23.8,"yoy":0,"ytdRev":86060437,"ytdVariance":-200041170,"ytdVsTarget":30.1,"avgSales":16899640,"h1Mission":136351050,"h1Sales":86060437,"h1Variance":-50290613,"h1Achieved":63.1,"grossProfit":516640,"grossMarginPct":11.0,"ytdCoverage":2212,"productiveCalls":1486,"productivityPct":67.2,"stockVolume":5891.4,"stockValue":8733606,"rrWeekValue":4585174,"daysStock":17.4,"stockAction":"🟢 OK"},
+  {"name":"Energia-Nairobi","fullTarget":0,"currentMonthTarget":0,"mtdTarget":0,"mtdRev":30122,"achFull":0,"achMTD":null,"balMonth":30122,"revLMSP":69022,"revLYSP":0,"mom":34.5,"yoy":0,"ytdRev":146346,"ytdVariance":146346,"ytdVsTarget":0,"avgSales":29269,"h1Mission":0,"h1Sales":146346,"h1Variance":146346,"h1Achieved":0,"grossProfit":4519,"grossMarginPct":15.0,"ytdCoverage":243,"productiveCalls":7,"productivityPct":2.9,"stockVolume":41.6,"stockValue":414974,"rrWeekValue":33046,"daysStock":125.8,"stockAction":"🟢 OK"},
+  {"name":"Ukl-Intl-Nairobi","fullTarget":0,"currentMonthTarget":0,"mtdTarget":0,"mtdRev":11222,"achFull":0,"achMTD":null,"balMonth":11222,"revLMSP":17748,"revLYSP":0,"mom":177.2,"yoy":0,"ytdRev":205598,"ytdVariance":205598,"ytdVsTarget":0,"avgSales":41120,"h1Mission":0,"h1Sales":205598,"h1Variance":205598,"h1Achieved":0,"grossProfit":1132,"grossMarginPct":10.1,"ytdCoverage":0,"productiveCalls":0,"productivityPct":0,"stockVolume":71.0,"stockValue":608725,"rrWeekValue":23986,"daysStock":99.8,"stockAction":"🟢 OK"},
+  {"name":"EFL-Nairobi","fullTarget":0,"currentMonthTarget":0,"mtdTarget":0,"mtdRev":399900,"achFull":0,"achMTD":null,"balMonth":399900,"revLMSP":642042,"revLYSP":0,"mom":12.2,"yoy":0,"ytdRev":1602196,"ytdVariance":1602196,"ytdVsTarget":0,"avgSales":320439,"h1Mission":0,"h1Sales":1602196,"h1Variance":1602196,"h1Achieved":0,"grossProfit":90892,"grossMarginPct":22.7,"ytdCoverage":443,"productiveCalls":61,"productivityPct":13.8,"stockVolume":257.8,"stockValue":848925,"rrWeekValue":228885,"daysStock":26.0,"stockAction":"🟢 OK"},
+  {"name":"Promasidor-Nairobi","fullTarget":108890896,"currentMonthTarget":0,"mtdTarget":0,"mtdRev":208902,"achFull":0,"achMTD":null,"balMonth":208902,"revLMSP":3427494,"revLYSP":0,"mom":-92.2,"yoy":0,"ytdRev":26325283,"ytdVariance":-82565613,"ytdVsTarget":24.2,"avgSales":5118435,"h1Mission":46455181,"h1Sales":26325283,"h1Variance":-20129898,"h1Achieved":56.7,"grossProfit":35776,"grossMarginPct":17.1,"ytdCoverage":576,"productiveCalls":452,"productivityPct":78.5,"stockVolume":1073.8,"stockValue":1151383,"rrWeekValue":1346957,"daysStock":6.3,"stockAction":"🔴 Out of Stock - To Order"}
+];
+
+let TOTALS = {"fullTarget":4626925538,"currentMonthTarget":357800000,"mtdTarget":214680000,"mtdRev":191756908,"achFull":53.6,"achMTD":89.3,"balMonth":-166043093,"ytdRev":1741543084,"h1Mission":2200152544,"h1Sales":1741543084,"h1Variance":-458609460,"h1Achieved":79.2,"avgSales":342724178,"grossProfit":15683786,"grossMarginPct":8.2};
+let COV_TOTAL = {ytdCoverage:15227, productiveCalls:11412, productivityPct:74.9};
+let STOCK_TOTAL = {volume:72821.7, value:207245173, rrWeekValue:73142355, daysStock:24.4, action:"🟢 OK"};
+
+/* ═══════════════════════════════════════════
+   EXCEL PARSER
+═══════════════════════════════════════════ */
+function g(d,k,def=0){const v=d[k];return(v!==undefined&&v!==null)?v:def;}
+function sp(d,k){const v=d[k];return(v!==undefined&&v!==null)?Math.round(v*1000)/10:null;}
+
+function parseExcel(buf){
+  const wb=XLSX.read(buf,{type:'array'});
+  const svtWS=wb.Sheets['Sales Vs Target'];
+  if(!svtWS){alert('Sheet "Sales Vs Target" not found');return;}
+  const allRows=XLSX.utils.sheet_to_json(svtWS,{defval:null,range:2});
+  const dataRows=allRows.filter(r=>r['Principal']&&r['Principal']!=='Total Sales');
+  const totalRow=allRows.find(r=>r['Principal']==='Total Sales')||{};
+
+  const covMap={},stMap={};
+  let covTot={},stTot={};
+  if(wb.Sheets['Coverage & Productivity']){
+    XLSX.utils.sheet_to_json(wb.Sheets['Coverage & Productivity'],{defval:null,range:1}).forEach(r=>{
+      if(!r['Principal']||r['Principal']==='2026 YTD Coverage')return;
+      if(r['Principal']==='Total'){covTot=r;return;}
+      covMap[r['Principal']]=r;
+    });
+  }
+  if(wb.Sheets['Stock Balances']){
+    XLSX.utils.sheet_to_json(wb.Sheets['Stock Balances'],{defval:null}).forEach(r=>{
+      if(!r['Principal'])return;
+      if(r['Principal']==='Total Stock'){stTot=r;return;}
+      stMap[r['Principal']]=r;
+    });
+  }
+
+  principals=dataRows.map(d=>{
+    const c=covMap[d['Principal']]||{},s=stMap[d['Principal']]||{};
+    const h1s=Math.round(g(d,'H1 Sales.')), h1m=Math.round(g(d,'H1 Mission'));
+    const h1ach=d['H1 Achieved']!=null?sp(d,'H1 Achieved'):(h1m>0?Math.round(h1s/h1m*1000)/10:0);
+    return{
+      name:d['Principal'],
+      fullTarget:Math.round(g(d,'Full Year Target')),
+      currentMonthTarget:Math.round(g(d,'Current Month Target')),
+      mtdTarget:Math.round(g(d,'MTD Target')),
+      mtdRev:Math.round(g(d,'MTD Revenue')),
+      achFull:Math.round(g(d,'Achieved Vs Full Target')*1000)/10,
+      achMTD:sp(d,'Achieved Vs MTD Target'),
+      balMonth:Math.round(g(d,'Balance Of Month')),
+      revLMSP:Math.round(g(d,'Revenue LMSP')),
+      revLYSP:Math.round(g(d,'Revenue LYSP')),
+      mom:d['MOM']!=null?Math.round(d['MOM']*1000)/10:null,
+      yoy:d['YOY']!=null?Math.round(d['YOY']*1000)/10:null,
+      ytdRev:Math.round(g(d,'YTD Revenue.')),
+      ytdVariance:Math.round(g(d,'YTD Variance')),
+      ytdVsTarget:sp(d,'YTD Vs Target'),
+      avgSales:Math.round(g(d,'Average Sales')),
+      h1Mission:h1m,
+      h1Sales:h1s,
+      h1Variance:Math.round(g(d,'H1 Variance')),
+      h1Achieved:h1ach,
+      grossProfit:Math.round(g(d,'Gross Profit.')),
+      grossMarginPct:sp(d,'Gross Margin %'),
+      ytdCoverage:Math.round(g(c,'YTD Coverage')),
+      productiveCalls:Math.round(g(c,'Productive Calls')),
+      productivityPct:c['Productivity %']!=null?Math.round(c['Productivity %']*1000)/10:0,
+      stockVolume:s['Opening Volume']!=null?Math.round(s['Opening Volume']*10)/10:0,
+      stockValue:Math.round(g(s,'Opening Value')),
+      rrWeekValue:Math.round(g(s,'RR/Week-Value')),
+      daysStock:s['Days Cover']!=null?Math.round(s['Days Cover']*10)/10:0,
+      stockAction:s['Action!']||'—',
+    };
+  });
+
+  const th1s=Math.round(g(totalRow,'H1 Sales.')), th1m=Math.round(g(totalRow,'H1 Mission'));
+  const th1ach=totalRow['H1 Achieved']!=null?sp(totalRow,'H1 Achieved'):(th1m>0?Math.round(th1s/th1m*1000)/10:0);
+  TOTALS={
+    fullTarget:Math.round(g(totalRow,'Full Year Target')),
+    currentMonthTarget:Math.round(g(totalRow,'Current Month Target')),
+    mtdTarget:Math.round(g(totalRow,'MTD Target')),
+    mtdRev:Math.round(g(totalRow,'MTD Revenue')),
+    achFull:Math.round(g(totalRow,'Achieved Vs Full Target')*1000)/10,
+    achMTD:sp(totalRow,'Achieved Vs MTD Target'),
+    balMonth:Math.round(g(totalRow,'Balance Of Month')),
+    ytdRev:Math.round(g(totalRow,'YTD Revenue.')),
+    h1Mission:th1m,
+    h1Sales:th1s,
+    h1Variance:Math.round(g(totalRow,'H1 Variance')),
+    h1Achieved:th1ach,
+    avgSales:Math.round(g(totalRow,'Average Sales')),
+    grossProfit:Math.round(g(totalRow,'Gross Profit.')),
+    grossMarginPct:sp(totalRow,'Gross Margin %')||0,
+  };
+  COV_TOTAL={
+    ytdCoverage:Math.round(g(covTot,'YTD Coverage'))||0,
+    productiveCalls:Math.round(g(covTot,'Productive Calls'))||0,
+    productivityPct:covTot['Productivity %']!=null?Math.round(covTot['Productivity %']*1000)/10:0
+  };
+  STOCK_TOTAL={
+    volume:stTot['Opening Volume']!=null?Math.round(stTot['Opening Volume']*10)/10:0,
+    value:Math.round(g(stTot,'Opening Value'))||0,
+    rrWeekValue:Math.round(g(stTot,'RR/Week-Value'))||0,
+    daysStock:stTot['Days Cover']!=null?Math.round(stTot['Days Cover']*10)/10:0,
+    action:stTot['Action!']||'🟢 OK'
+  };
+
+  rebuildNav();
+  refreshHeaderBadges();
+  updateSummaryBar();
+  renderCurrentPage();
+  document.getElementById('uploadPill').classList.add('loaded');
+  document.getElementById('uploadLabel').textContent=`✓ ${principals.length} principals`;
+  const sb=document.getElementById('saveBtn');
+  if(sb){sb.classList.add('ready');sb.textContent='💾 Save';}
+}
+
+function getDashboardSource(){
+  // fetch(location.href) is blocked for many local file:// dashboards, so keep a DOM fallback.
+  if(_originalSource && _originalSource.indexOf('/* ═══════════════════════════════════════════\n   DATA') !== -1){
+    return _originalSource;
+  }
+  return '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+}
+
+function saveDashboard(){
+  const btn=document.getElementById('saveBtn');
+  if(btn) btn.textContent='💾 Saving…';
+
+  let src=getDashboardSource();
+
+  const newDataBlock=
+`let principals = ${JSON.stringify(principals,null,2)};
+
+let TOTALS = ${JSON.stringify(TOTALS,null,2)};
+let COV_TOTAL = ${JSON.stringify(COV_TOTAL,null,2)};
+let STOCK_TOTAL = ${JSON.stringify(STOCK_TOTAL,null,2)};`;
+
+  const dataBlockRegex=/(\/\* ═+\s*DATA\s*\(seed[^\n]*\n[\s\S]*?═+ \*\/)([\s\S]*?)(\/\* ═+\s*EXCEL PARSER)/;
+
+  if(dataBlockRegex.test(src)){
+    src=src.replace(dataBlockRegex, `$1\n${newDataBlock}\n\n$3`);
+  }else{
+    // Fallback for saved copies where the decorative comments may have changed.
+    src=src.replace(
+      /let principals = [\s\S]*?;\s*let TOTALS = [\s\S]*?;\s*let COV_TOTAL = [\s\S]*?;\s*let STOCK_TOTAL = [\s\S]*?;/,
+      newDataBlock
+    );
+  }
+
+  const now=new Date();
+  const ds=`${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}`;
+  const filename=`sales_dashboard_${ds}.html`;
+
+  try{
+    const blob=new Blob([src],{type:'text/html;charset=utf-8'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;
+    a.download=filename;
+    a.style.display='none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(()=>{URL.revokeObjectURL(url);document.body.removeChild(a);},0);
+    _originalSource=src;
+    if(btn){btn.classList.add('ready');btn.textContent='✓ Saved';setTimeout(()=>{btn.textContent='💾 Save';},2500);}
+  }catch(err){
+    console.error(err);
+    if(btn){btn.textContent='❌ Save failed';setTimeout(()=>{btn.textContent='💾 Save';},2500);}
+    alert('Save failed. Please check browser download permissions and try again.');
+  }
+}
+
+function handleFile(f){
+  const label=document.getElementById('uploadLabel');
+  if(!f){if(label)label.textContent='Upload Excel';return;}
+  if(!/\.(xlsx|xls)$/i.test(f.name)){alert('Please upload an Excel file: .xlsx or .xls');return;}
+  if(typeof XLSX==='undefined'){
+    alert('Excel parser failed to load. Check your internet connection, or open the dashboard where the SheetJS CDN is allowed.');
+    if(label)label.textContent='Upload Excel';
+    return;
+  }
+  if(label)label.textContent='Loading…';
+  const r=new FileReader();
+  r.onload=e=>{
+    try{
+      parseExcel(e.target.result);
+      if(label)label.textContent=`✓ ${f.name}`;
+      const sb=document.getElementById('saveBtn');
+      if(sb){sb.classList.add('ready');sb.removeAttribute('disabled');}
+    }catch(err){
+      if(label)label.textContent='❌ Error';
+      console.error(err);
+      alert('Upload failed: '+(err && err.message ? err.message : err));
+    }
+  };
+  r.onerror=()=>{if(label)label.textContent='❌ Read error';alert('Could not read the selected Excel file.');};
+  r.readAsArrayBuffer(f);
+}
+
+/* ═══════════════════════════════════════════
+   HELPERS
+═══════════════════════════════════════════ */
+const COLORS=['#0091FF','#FF5C7A','#1FD06B','#FFA826','#9D4DFF','#00C2A8','#FF4FA3','#1FE0C4','#FF6B35','#6C5CE7','#00D67A','#FFC700','#884EA0','#27AE60'];
+let chartInstances={};
+function getChart(id){return chartInstances[id]||null;}
+function setChart(id,inst){if(chartInstances[id])chartInstances[id].destroy();chartInstances[id]=inst;return inst;}
+
+function fmt(n){const a=Math.abs(n),s=n<0?'-':'';if(a>=1e9)return s+(a/1e9).toFixed(2)+'B';if(a>=1e6)return s+(a/1e6).toFixed(1)+'M';if(a>=1e3)return s+Math.round(a/1e3)+'K';return n.toLocaleString();}
+function pp(n){return(n>0?'+':'')+n+'%';}
+function signCls(n){return n>0?'up':n<0?'down':'neu';}
+function sn(name){return name.replace('-Nairobi','').replace('-Nyeri',' (N)').replace('-Nyahururu',' (Ny)');}
+function achBadge(v){
+  if(v==null)return'<span class="pill pill-grey">N/T</span>';
+  if(v>=100)return`<span class="pill pill-g">${v}%</span>`;
+  if(v>=60)return`<span class="pill pill-a">${v}%</span>`;
+  return`<span class="pill pill-r">${v}%</span>`;
+}
+function momStr(v){return v==null?'—':`<span class="${signCls(v)}">${pp(v)}</span>`;}
+function yoyStr(v){if(v==null)return'—';if(Math.abs(v)>500)return`<span class="${signCls(v)}">outlier</span>`;return`<span class="${signCls(v)}">${pp(v)}</span>`;}
+function stockPill(action){const a=(action||'—').replace('🟢 ','').replace('🔴 ','').replace('⚪ ','');if(action&&action.includes('Out of Stock'))return`<span class="pill pill-r">${a}</span>`;if(action&&action.includes('OK'))return`<span class="pill pill-g">OK</span>`;return`<span class="pill pill-grey">${a}</span>`;}
+
+function getInsights(p){
+  const ins=[];
+  if(p.achMTD==null)ins.push({cls:'amber',title:'No target set',body:`${p.name} has no MTD target. Revenue of ${fmt(p.mtdRev)} is unplanned.`});
+  else if(p.achMTD>=100)ins.push({cls:'green',title:'On or above MTD target',body:`${p.achMTD}% achieved. ${fmt(p.mtdRev)} delivered. Balance: ${fmt(p.balMonth)}.`});
+  else if(p.achMTD>=60)ins.push({cls:'amber',title:'Below target',body:`${p.achMTD}% MTD. Gap to close: ${fmt(Math.abs(p.balMonth))}.`});
+  else ins.push({cls:'red',title:'Significantly below target',body:`Only ${p.achMTD}%. Shortfall: ${fmt(Math.abs(p.balMonth))}. Urgent action needed.`});
+  if(p.mom!=null){if(p.mom>30)ins.push({cls:'green',title:`MOM +${p.mom}% — strong momentum`,body:`Revenue up from ${fmt(p.revLMSP)} to ${fmt(p.mtdRev)}.`});else if(p.mom<-20)ins.push({cls:'red',title:`MOM ${p.mom}% — sharp decline`,body:`Revenue fell from ${fmt(p.revLMSP)} to ${fmt(p.mtdRev)}.`});else if(p.mom>0)ins.push({cls:'blue',title:`MOM +${p.mom}% — positive trend`,body:`Revenue improved from ${fmt(p.revLMSP)} to ${fmt(p.mtdRev)}.`});else ins.push({cls:'amber',title:`MOM ${p.mom}% — softening`,body:`Revenue moved from ${fmt(p.revLMSP)} to ${fmt(p.mtdRev)}.`});}
+  if(p.grossMarginPct!=null){const mc=p.grossMarginPct>=15?'green':p.grossMarginPct>=8?'amber':'red';ins.push({cls:mc,title:`Gross margin: ${p.grossMarginPct}%`,body:`${fmt(p.grossProfit)} gross profit YTD. ${p.grossMarginPct>=15?'Healthy margin.':p.grossMarginPct>=8?'Moderate — monitor costs.':'Thin margin — review pricing.'}`});}
+  if(p.daysStock>0&&p.daysStock<7)ins.push({cls:'red',title:'⚠ Stock-out risk',body:`Only ${p.daysStock}d cover. Weekly run-rate: ${fmt(p.rrWeekValue)}. Reorder urgently.`});
+  else if(p.daysStock>60)ins.push({cls:'amber',title:'Excess stock',body:`${p.daysStock}d cover — ${fmt(p.stockValue)} tied up in inventory.`});
+  return ins.slice(0,4);
+}
+
+/* ═══════════════════════════════════════════
+   NAVIGATION & PAGE ROUTING
+═══════════════════════════════════════════ */
+let currentPage='overview';
+let activeFilter=null; // null = all, or principal object
+
+function showPage(id,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  if(btn)btn.classList.add('active');
+  currentPage=id;
+  renderPage(id,activeFilter);
+}
+
+function renderCurrentPage(){renderPage(currentPage,activeFilter);}
+
+function renderPage(id,fp){
+  if(!principals||principals.length===0)return;
+  if(id==='overview')     renderOverview(fp);
+  else if(id==='ytd')     renderYTD(fp);
+  else if(id==='coverage')renderCoverage(fp);
+  else if(id==='profitability')renderProfitability(fp);
+  else if(id==='stock')   renderStock(fp);
+  else if(id==='h1')      renderH1(fp);
+  updateSummaryBar();
+}
+
+/* ── Nav principal list ── */
+function rebuildNav(){
+  const list=document.getElementById('navPrincipalList');
+  list.innerHTML='';
+  [...principals].sort((a,b)=>b.mtdRev-a.mtdRev).forEach(p=>{
+    const btn=document.createElement('button');
+    btn.className='nav-principal-btn'+(activeFilter&&activeFilter.name===p.name?' active':'');
+    btn.dataset.name=p.name;
+    const pct=p.achMTD;
+    const pCls=pct==null?'pct-grey':pct>=100?'pct-green':pct>=60?'pct-amber':'pct-red';
+    const pLbl=pct==null?'N/T':pct+'%';
+    btn.innerHTML=`<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${sn(p.name)}</span><span class="pct-badge ${pCls}">${pLbl}</span>`;
+    btn.onclick=()=>selectPrincipal(p);
+    list.appendChild(btn);
+  });
+}
+
+function updateNavActive(){
+  document.getElementById('nav-all').classList.toggle('active',activeFilter==null);
+  document.querySelectorAll('.nav-principal-btn').forEach(b=>{
+    b.classList.toggle('active',activeFilter!=null&&b.dataset.name===activeFilter.name);
+  });
+}
+
+function refreshHeaderBadges(){
+  const h1VarM=Math.round((TOTALS.h1Variance||0)/1e6);
+  const h1Ach=TOTALS.h1Achieved||0;
+  document.getElementById('hdr-h1ach').textContent=`H1 Achieved: ${h1Ach}%`;
+  document.getElementById('hdr-h1var').textContent=`H1 Variance: ${h1VarM}M`;
+  const covCalls=(COV_TOTAL.ytdCoverage||0).toLocaleString();
+  document.getElementById('hdr-cov').textContent=`Coverage: ${covCalls} calls`;
+}
+
+function updateSummaryBar(){
+  const on=principals.filter(p=>p.achMTD!=null&&p.achMTD>=100).length;
+  const at=principals.filter(p=>p.achMTD!=null&&p.achMTD>=50&&p.achMTD<100).length;
+  const bl=principals.filter(p=>p.achMTD!=null&&p.achMTD<50).length;
+  const nt=principals.filter(p=>p.achMTD==null).length;
+  const el=id=>document.getElementById(id);
+  el('sb-on').innerHTML=`<span class="dot" style="background:#1FD06B;color:#1FD06B"></span>On target ≥100%: ${on}`;
+  el('sb-at').innerHTML=`<span class="dot" style="background:#FFA826;color:#FFA826"></span>At risk 50–99%: ${at}`;
+  el('sb-bl').innerHTML=`<span class="dot" style="background:#FF5C7A;color:#FF5C7A"></span>Below &lt;50%: ${bl}`;
+  el('sb-nt').innerHTML=`<span class="dot" style="background:#9D4DFF;color:#9D4DFF"></span>No target: ${nt}`;
+  el('sb-mt').innerHTML=`MTD: ${fmt(TOTALS.mtdRev)} · GP: ${fmt(TOTALS.grossProfit)} · Stock: ${fmt(STOCK_TOTAL.value)}`;
+}
+
+function selectPrincipal(p){
+  activeFilter=p;
+  updateNavActive();
+  renderCurrentPage();
+}
+function selectAll(){
+  activeFilter=null;
+  updateNavActive();
+  renderCurrentPage();
+}
+function clearSelection(){selectAll();}
+
+/* ═══════════════════════════════════════════
+   PAGE RENDERERS
+═══════════════════════════════════════════ */
+
+/* ── OVERVIEW ── */
+function renderOverview(fp){
+  const list=fp?[fp]:[...principals].sort((a,b)=>b.mtdRev-a.mtdRev);
+  const isSingle=!!fp;
+  const total=isSingle?fp:TOTALS;
+  document.getElementById('ov-title').textContent=isSingle?fp.name:'Portfolio Overview';
+  document.getElementById('ov-sub').textContent=isSingle?`Individual principal view · June 2026`:`All ${principals.length} principals · June 2026`;
+
+  // KPI row
+  const kpiEl=document.getElementById('ov-kpis');
+  if(isSingle){
+    const balC=fp.balMonth>=0?'up':'down';
+    const momC=signCls(fp.mom);
+    kpiEl.innerHTML=`
+      <div class="kpi"><div class="kpi-lbl">MTD revenue</div><div class="kpi-val">${fmt(fp.mtdRev)}</div><div class="kpi-sub neu">June 2026</div></div>
+      <div class="kpi"><div class="kpi-lbl">MTD target</div><div class="kpi-val">${fp.mtdTarget>0?fmt(fp.mtdTarget):'—'}</div><div class="kpi-sub neu">Monthly mission</div></div>
+      <div class="kpi"><div class="kpi-lbl">Achievement</div><div class="kpi-val">${achBadge(fp.achMTD)}</div><div class="kpi-sub neu">vs MTD target</div></div>
+      <div class="kpi"><div class="kpi-lbl">Balance</div><div class="kpi-val ${balC}">${fmt(fp.balMonth)}</div><div class="kpi-sub ${balC}">${fp.balMonth>=0?'Surplus':'Shortfall'}</div></div>
+      <div class="kpi"><div class="kpi-lbl">MOM</div><div class="kpi-val ${momC}">${fp.mom!=null?pp(fp.mom):'—'}</div><div class="kpi-sub neu">vs last month</div></div>
+      <div class="kpi"><div class="kpi-lbl">YTD revenue</div><div class="kpi-val">${fmt(fp.ytdRev)}</div><div class="kpi-sub neu">Cumulative 2026</div></div>
+    `;
+  } else {
+    kpiEl.innerHTML=`
+      <div class="kpi"><div class="kpi-lbl">Total MTD revenue</div><div class="kpi-val">${fmt(TOTALS.mtdRev)}</div><div class="kpi-sub neu">All principals</div></div>
+      <div class="kpi"><div class="kpi-lbl">MTD target</div><div class="kpi-val">${fmt(TOTALS.mtdTarget)}</div><div class="kpi-sub neu">Aggregate mission</div></div>
+      <div class="kpi"><div class="kpi-lbl">MTD achievement</div><div class="kpi-val warn">${TOTALS.achMTD}%</div><div class="kpi-sub down">vs target</div></div>
+      <div class="kpi"><div class="kpi-lbl">Balance of month</div><div class="kpi-val down">${fmt(TOTALS.balMonth)}</div><div class="kpi-sub down">Aggregate shortfall</div></div>
+      <div class="kpi"><div class="kpi-lbl">Avg monthly sales</div><div class="kpi-val">${fmt(TOTALS.avgSales)}</div><div class="kpi-sub neu">Per period avg</div></div>
+      <div class="kpi"><div class="kpi-lbl">YTD revenue</div><div class="kpi-val">${fmt(TOTALS.ytdRev)}</div><div class="kpi-sub neu">Cumulative 2026</div></div>
+    `;
+  }
+
+  // Rank bars
+  const maxRev=(isSingle?principals:[...principals].sort((a,b)=>b.mtdRev-a.mtdRev))[0]?.mtdRev||1;
+  const rankList=isSingle?[...principals].sort((a,b)=>b.mtdRev-a.mtdRev):list;
+  document.getElementById('ov-rank').innerHTML=rankList.map(p=>{
+    const bw=Math.round((p.mtdRev/(isSingle?maxRev:rankList[0].mtdRev||1))*100);
+    const isA=isSingle&&p.name===fp.name;
+    const bc=isSingle?(isA?'linear-gradient(90deg,#0091FF,#9D4DFF)':'var(--bg-ter)'):
+      (p.achMTD==null?'#8888A8':p.achMTD>=100?'linear-gradient(90deg,#1FD06B,#00A859)':p.achMTD>=60?'linear-gradient(90deg,#FFA826,#FF8A00)':'linear-gradient(90deg,#FF5C7A,#FF3B5C)');
+    return `<div class="rank-row"><span class="rank-lbl" title="${p.name}" style="${isA?'color:var(--blue-d);font-weight:700':'color:var(--text-sec)'}">${sn(p.name)}</span><div class="rank-bg"><div class="rank-bar" style="width:${bw}%;background:${bc}"></div></div><span class="rank-val" style="${isA?'color:#0091FF':''}">${fmt(p.mtdRev)}</span></div>`;
+  }).join('');
+
+  // Achievement chart
+  const achData=isSingle?
+    {labels:['MTD Rev','MTD Target','Full Target'],data:[+(fp.mtdRev/1e6).toFixed(1),+(fp.mtdTarget/1e6).toFixed(1),+(fp.fullTarget/1e6).toFixed(1)],colors:['#0091FF','rgba(255,168,38,0.5)','rgba(136,136,168,0.3)']}:
+    {labels:principals.map(p=>p.name.split('-')[0]),data:principals.map(p=>p.achMTD||0),colors:principals.map(p=>p.achMTD==null?'rgba(136,136,168,0.5)':p.achMTD>=100?'rgba(31,208,107,0.75)':p.achMTD>=60?'rgba(255,168,38,0.75)':'rgba(255,92,122,0.75)')};
+  setChart('ov-ach',new Chart(document.getElementById('ov-ach-chart'),{
+    type:'bar',
+    data:{labels:achData.labels,datasets:[{data:achData.data,backgroundColor:achData.colors,borderRadius:4,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>isSingle?c.raw+'M':c.raw+'%'}}},scales:{x:{ticks:{color:'#8888A8',font:{size:9}},grid:{display:false}},y:{ticks:{callback:v=>isSingle?v+'M':v+'%',color:'#8888A8',font:{size:10}},grid:{color:'rgba(136,136,168,0.12)'}}}}
+  }));
+
+  // Insights
+  const insData=isSingle?getInsights(fp):[
+    {cls:'red',title:'H1 tracking 21% below mission',body:`-${fmt(Math.abs(TOTALS.h1Variance))} variance vs H1 mission. H2 requires ${fmt(TOTALS.fullTarget-TOTALS.ytdRev)} to hit full-year target.`},
+    {cls:'green',title:'3 principals on full MTD target',body:'EABL-Nyeri, Mars-Nairobi and Unilever-Nairobi all at 100%+ MTD achievement this period.'},
+    {cls:'amber',title:'Suntory & Promasidor stock-out risk',body:'Both flagged for reorder. Suntory at critical 1.9 days of cover vs 6.3 days for Promasidor.'},
+    {cls:'blue',title:`Portfolio productivity: ${COV_TOTAL.productivityPct}%`,body:`${COV_TOTAL.productiveCalls.toLocaleString()} productive of ${COV_TOTAL.ytdCoverage.toLocaleString()} total YTD calls. Upfield & Weetabix at 100%.`}
+  ];
+  document.getElementById('ov-insights').innerHTML=insData.map(i=>`<div class="ins ${i.cls}"><div class="ins-title">${i.title}</div><div class="ins-body">${i.body}</div></div>`).join('');
+
+  // Table
+  document.getElementById('ov-tbl-title').textContent=isSingle?`${fp.name} — detail`:' All principals';
+  const rows=isSingle?[fp]:list;
+  const tblBody=rows.map(p=>`<tr>
+    <td style="color:var(--text)">${p.name}</td>
+    <td>${fmt(p.mtdRev)}</td>
+    <td>${p.mtdTarget>0?fmt(p.mtdTarget):'—'}</td>
+    <td>${achBadge(p.achMTD)}</td>
+    <td class="${p.balMonth>=0?'up':'down'}">${fmt(p.balMonth)}</td>
+    <td>${momStr(p.mom)}</td>
+    <td>${yoyStr(p.yoy)}</td>
+    <td>${fmt(p.ytdRev)}</td>
+  </tr>`).join('');
+  const totRow=`<tr><td>Total</td><td>${fmt(TOTALS.mtdRev)}</td><td>${fmt(TOTALS.mtdTarget)}</td><td>${achBadge(TOTALS.achMTD)}</td><td class="down">${fmt(TOTALS.balMonth)}</td><td>—</td><td>—</td><td>${fmt(TOTALS.ytdRev)}</td></tr>`;
+  document.getElementById('ov-table').innerHTML=`<thead><tr><th>Principal</th><th>MTD Rev</th><th>MTD Target</th><th>Ach%</th><th>Balance</th><th>MOM</th><th>YOY</th><th>YTD Rev</th></tr></thead><tbody>${tblBody}${isSingle?'':totRow}</tbody>`;
+}
+
+/* ── YTD ── */
+function renderYTD(fp){
+  const isSingle=!!fp;
+  document.getElementById('ytd-sub').textContent=isSingle?`${fp.name} · YTD view`:'All principals · YTD actuals';
+  const h2Req=TOTALS.fullTarget-TOTALS.ytdRev;
+  if(isSingle){
+    document.getElementById('ytd-kpis').innerHTML=`
+      <div class="ytd-card"><div class="lbl">YTD revenue</div><div class="val">${fmt(fp.ytdRev)}</div><div class="sub neu">Cumulative 2026</div></div>
+      <div class="ytd-card"><div class="lbl">YTD target</div><div class="val">${fp.fullTarget>0?fmt(fp.fullTarget):'—'}</div><div class="sub neu">Full year mission</div></div>
+      <div class="ytd-card"><div class="lbl">H1 sales</div><div class="val">${fmt(fp.h1Sales)}</div><div class="sub ${fp.h1Achieved>=80?'up':fp.h1Achieved>=60?'warn':'down'}">${fp.h1Achieved}% achieved</div></div>
+      <div class="ytd-card"><div class="lbl">H1 variance</div><div class="val ${fp.h1Variance>=0?'up':'down'}">${fmt(fp.h1Variance)}</div><div class="sub neu">vs H1 mission</div></div>
+      <div class="ytd-card"><div class="lbl">YTD gap</div><div class="val warn">${fp.fullTarget>0?fmt(fp.fullTarget-fp.ytdRev):'—'}</div><div class="sub neu">To hit full target</div></div>
+      <div class="ytd-card"><div class="lbl">Avg monthly sales</div><div class="val">${fmt(fp.avgSales)}</div><div class="sub neu">Per period avg</div></div>
+    `;
+    const leg=document.getElementById('ytd-legend');leg.innerHTML='';
+    const pShare=((fp.ytdRev/TOTALS.ytdRev)*100).toFixed(1);
+    leg.innerHTML=`<span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:3px;background:#0091FF"></span>${sn(fp.name)}: ${pShare}% of portfolio</span>`;
+    setChart('ytd-donut',new Chart(document.getElementById('ytd-donut'),{type:'doughnut',data:{labels:[sn(fp.name),'Others'],datasets:[{data:[fp.ytdRev,Math.max(TOTALS.ytdRev-fp.ytdRev,0)],backgroundColor:['#0091FF','#E0EFFF'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.label}: ${fmt(c.raw)}`}}}}}));
+    setChart('ytd-bar',new Chart(document.getElementById('ytd-bar'),{type:'bar',data:{labels:['YTD Revenue','H1 Sales','Full Target'],datasets:[{data:[+(fp.ytdRev/1e6).toFixed(1),+(fp.h1Sales/1e6).toFixed(1),+(fp.fullTarget/1e6).toFixed(1)],backgroundColor:['#0091FF','#9D4DFF','rgba(136,136,168,0.3)'],borderRadius:4,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.raw+'M'}}},scales:{x:{ticks:{color:'#8888A8',font:{size:10}},grid:{display:false}},y:{ticks:{callback:v=>v+'M',color:'#8888A8',font:{size:10}},grid:{color:'rgba(136,136,168,0.12)'}}}}}));
+    document.getElementById('ytd-tbl').innerHTML=`<thead><tr><th>Principal</th><th>YTD Rev</th><th>YTD Target</th><th>H1 Sales</th><th>H1 Mission</th><th>H1 Ach</th><th>H1 Variance</th></tr></thead><tbody><tr><td>${fp.name}</td><td>${fmt(fp.ytdRev)}</td><td>${fp.fullTarget>0?fmt(fp.fullTarget):'—'}</td><td>${fmt(fp.h1Sales)}</td><td>${fp.h1Mission>0?fmt(fp.h1Mission):'—'}</td><td>${achBadge(fp.h1Achieved)}</td><td class="${fp.h1Variance>=0?'up':'down'}">${fmt(fp.h1Variance)}</td></tr></tbody>`;
+  } else {
+    document.getElementById('ytd-kpis').innerHTML=`
+      <div class="ytd-card"><div class="lbl">YTD revenue</div><div class="val">${fmt(TOTALS.ytdRev)}</div><div class="sub neu">Cumulative 2026</div></div>
+      <div class="ytd-card"><div class="lbl">YTD target</div><div class="val">${fmt(TOTALS.fullTarget)}</div><div class="sub neu">Full year mission</div></div>
+      <div class="ytd-card"><div class="lbl">H1 mission</div><div class="val">${fmt(TOTALS.h1Mission)}</div><div class="sub neu">H1 target</div></div>
+      <div class="ytd-card"><div class="lbl">H1 sales</div><div class="val">${fmt(TOTALS.h1Sales)}</div><div class="sub warn">${TOTALS.h1Achieved}% achieved</div></div>
+      <div class="ytd-card"><div class="lbl">H1 variance</div><div class="val down">${fmt(TOTALS.h1Variance)}</div><div class="sub down">vs H1 mission</div></div>
+      <div class="ytd-card"><div class="lbl">H2 required</div><div class="val warn">${fmt(h2Req)}</div><div class="sub neu">To hit full target</div></div>
+    `;
+    const withYTD=[...principals].filter(p=>p.ytdRev>0).sort((a,b)=>b.ytdRev-a.ytdRev);
+    const leg=document.getElementById('ytd-legend');leg.innerHTML='';
+    withYTD.forEach((p,i)=>{const sp2=document.createElement('span');sp2.style.cssText='display:flex;align-items:center;gap:4px';sp2.innerHTML=`<span style="width:10px;height:10px;border-radius:3px;background:${COLORS[i%COLORS.length]}"></span>${sn(p.name)} ${((p.ytdRev/TOTALS.ytdRev)*100).toFixed(1)}%`;leg.appendChild(sp2);});
+    setChart('ytd-donut',new Chart(document.getElementById('ytd-donut'),{type:'doughnut',data:{labels:withYTD.map(p=>p.name),datasets:[{data:withYTD.map(p=>+(p.ytdRev/1e6).toFixed(1)),backgroundColor:COLORS.slice(0,withYTD.length),borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.label}: ${fmt(c.raw*1e6)}`}}}}}));
+    const top8=[...principals].sort((a,b)=>b.fullTarget-a.fullTarget).filter(p=>p.fullTarget>0).slice(0,8);
+    setChart('ytd-bar',new Chart(document.getElementById('ytd-bar'),{type:'bar',data:{labels:top8.map(p=>p.name.split('-')[0]),datasets:[{label:'YTD Target',data:top8.map(p=>+(p.fullTarget/1e6).toFixed(1)),backgroundColor:'rgba(157,77,255,0.25)',borderColor:'#9D4DFF',borderWidth:1,borderRadius:3,borderSkipped:false},{label:'YTD Revenue',data:top8.map(p=>+(p.ytdRev/1e6).toFixed(1)),backgroundColor:'#0091FF',borderRadius:3,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:10},color:'#5B6880',boxWidth:12}},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${c.raw}M`}}},scales:{x:{ticks:{color:'#8888A8',font:{size:9}},grid:{display:false}},y:{ticks:{callback:v=>v+'M',color:'#8888A8',font:{size:10}},grid:{color:'rgba(136,136,168,0.12)'}}}}}));
+    const rows=[...principals].sort((a,b)=>b.ytdRev-a.ytdRev).map(p=>`<tr><td>${p.name}</td><td>${fmt(p.ytdRev)}</td><td>${p.fullTarget>0?fmt(p.fullTarget):'—'}</td><td>${fmt(p.h1Sales)}</td><td>${p.h1Mission>0?fmt(p.h1Mission):'—'}</td><td>${achBadge(p.h1Achieved)}</td><td class="${p.h1Variance>=0?'up':'down'}">${fmt(p.h1Variance)}</td></tr>`).join('');
+    document.getElementById('ytd-tbl').innerHTML=`<thead><tr><th>Principal</th><th>YTD Rev</th><th>YTD Target</th><th>H1 Sales</th><th>H1 Mission</th><th>H1 Ach</th><th>H1 Variance</th></tr></thead><tbody>${rows}<tr><td>Total</td><td>${fmt(TOTALS.ytdRev)}</td><td>${fmt(TOTALS.fullTarget)}</td><td>${fmt(TOTALS.h1Sales)}</td><td>${fmt(TOTALS.h1Mission)}</td><td>${achBadge(TOTALS.h1Achieved)}</td><td class="down">${fmt(TOTALS.h1Variance)}</td></tr></tbody>`;
+  }
+}
+
+/* ── COVERAGE ── */
+function renderCoverage(fp){
+  const isSingle=!!fp;
+  document.getElementById('cov-sub').textContent=isSingle?`${fp.name} · Coverage view`:'All principals · YTD calls';
+  const vsAvg=isSingle?(fp.productivityPct-COV_TOTAL.productivityPct).toFixed(1):null;
+  if(isSingle){
+    document.getElementById('cov-kpis').innerHTML=`
+      <div class="ytd-card"><div class="lbl">YTD calls</div><div class="val">${fp.ytdCoverage.toLocaleString()}</div><div class="sub neu">${sn(fp.name)}</div></div>
+      <div class="ytd-card"><div class="lbl">Productive calls</div><div class="val up">${fp.productiveCalls.toLocaleString()}</div><div class="sub up">${fp.productivityPct}% productivity</div></div>
+      <div class="ytd-card"><div class="lbl">vs Portfolio avg</div><div class="val ${parseFloat(vsAvg)>=0?'up':'down'}">${parseFloat(vsAvg)>=0?'+':''}${vsAvg}pp</div><div class="sub neu">Avg: ${COV_TOTAL.productivityPct}%</div></div>
+      <div class="ytd-card"><div class="lbl">Share of total calls</div><div class="val">${COV_TOTAL.ytdCoverage>0?((fp.ytdCoverage/COV_TOTAL.ytdCoverage)*100).toFixed(1):0}%</div><div class="sub neu">of ${COV_TOTAL.ytdCoverage.toLocaleString()}</div></div>
+    `;
+    const bc=fp.productivityPct>=80?'rgba(31,208,107,0.75)':fp.productivityPct>=50?'rgba(255,168,38,0.75)':'rgba(255,92,122,0.75)';
+    setChart('cov-bar',new Chart(document.getElementById('cov-bar'),{type:'bar',data:{labels:[sn(fp.name)],datasets:[{label:'YTD Calls',data:[fp.ytdCoverage],backgroundColor:'rgba(0,145,255,0.3)',borderColor:'#0091FF',borderWidth:1,borderRadius:3,borderSkipped:false},{label:'Productive',data:[fp.productiveCalls],backgroundColor:bc,borderRadius:3,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:10},color:'#5B6880',boxWidth:12}}},scales:{x:{ticks:{color:'#8888A8',font:{size:9}},grid:{display:false}},y:{ticks:{color:'#8888A8',font:{size:10}},grid:{color:'rgba(136,136,168,0.12)'}}}}}));
+    setChart('cov-prod',new Chart(document.getElementById('cov-prod'),{type:'bar',data:{labels:[sn(fp.name),'Portfolio avg'],datasets:[{data:[fp.productivityPct,COV_TOTAL.productivityPct],backgroundColor:[bc,'rgba(136,136,168,0.4)'],borderRadius:3,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.raw+'%'}}},scales:{x:{ticks:{color:'#8888A8',font:{size:9}},grid:{display:false}},y:{max:110,ticks:{callback:v=>v+'%',color:'#8888A8',font:{size:10}},grid:{color:'rgba(136,136,168,0.12)'}}}}}));
+    const badge=fp.productivityPct>=80?`<span class="pill pill-g">${fp.productivityPct}%</span>`:fp.productivityPct>=50?`<span class="pill pill-a">${fp.productivityPct}%</span>`:`<span class="pill pill-r">${fp.productivityPct}%</span>`;
+    document.getElementById('cov-tbl').innerHTML=`<thead><tr><th>Principal</th><th>YTD Calls</th><th>Productive</th><th>Productivity</th><th>MOM</th><th>YTD Revenue</th></tr></thead><tbody><tr><td>${fp.name}</td><td>${fp.ytdCoverage.toLocaleString()}</td><td>${fp.productiveCalls.toLocaleString()}</td><td>${badge}</td><td>${momStr(fp.mom)}</td><td>${fmt(fp.ytdRev)}</td></tr></tbody>`;
+  } else {
+    document.getElementById('cov-kpis').innerHTML=`
+      <div class="ytd-card"><div class="lbl">Total YTD calls</div><div class="val">${COV_TOTAL.ytdCoverage.toLocaleString()}</div><div class="sub neu">All principals</div></div>
+      <div class="ytd-card"><div class="lbl">Productive calls</div><div class="val up">${COV_TOTAL.productiveCalls.toLocaleString()}</div><div class="sub up">${COV_TOTAL.productivityPct}% productivity</div></div>
+      <div class="ytd-card"><div class="lbl">Highest coverage</div><div class="val">Suntory</div><div class="sub neu">4,146 calls</div></div>
+      <div class="ytd-card"><div class="lbl">100% productivity</div><div class="val up">2</div><div class="sub up">Upfield & Weetabix</div></div>
+      <div class="ytd-card"><div class="lbl">Lowest productivity</div><div class="val down">Energia</div><div class="sub down">2.9%</div></div>
+    `;
+    const sorted=[...principals].filter(p=>p.ytdCoverage>0).sort((a,b)=>b.ytdCoverage-a.ytdCoverage);
+    const cc=sorted.map(p=>p.productivityPct>=80?'rgba(31,208,107,0.75)':p.productivityPct>=50?'rgba(255,168,38,0.75)':'rgba(255,92,122,0.75)');
+    setChart('cov-bar',new Chart(document.getElementById('cov-bar'),{type:'bar',data:{labels:sorted.map(p=>p.name.split('-')[0]),datasets:[{label:'YTD Calls',data:sorted.map(p=>p.ytdCoverage),backgroundColor:'rgba(0,145,255,0.3)',borderColor:'#0091FF',borderWidth:1,borderRadius:3,borderSkipped:false},{label:'Productive',data:sorted.map(p=>p.productiveCalls),backgroundColor:cc,borderRadius:3,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:10},color:'#5B6880',boxWidth:12}}},scales:{x:{ticks:{color:'#8888A8',font:{size:9}},grid:{display:false}},y:{ticks:{color:'#8888A8',font:{size:10}},grid:{color:'rgba(136,136,168,0.12)'}}}}}));
+    setChart('cov-prod',new Chart(document.getElementById('cov-prod'),{type:'bar',data:{labels:sorted.map(p=>p.name.split('-')[0]),datasets:[{data:sorted.map(p=>p.productivityPct),backgroundColor:cc,borderRadius:3,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.raw+'%'}}},scales:{x:{ticks:{color:'#8888A8',font:{size:9}},grid:{display:false}},y:{max:110,ticks:{callback:v=>v+'%',color:'#8888A8',font:{size:10}},grid:{color:'rgba(136,136,168,0.12)'}}}}}));
+    const rows=[...principals].sort((a,b)=>b.ytdCoverage-a.ytdCoverage).map(p=>{const badge=p.productivityPct>=80?`<span class="pill pill-g">${p.productivityPct}%</span>`:p.productivityPct>=50?`<span class="pill pill-a">${p.productivityPct}%</span>`:`<span class="pill pill-r">${p.productivityPct}%</span>`;return`<tr><td>${p.name}</td><td>${p.ytdCoverage.toLocaleString()}</td><td>${p.productiveCalls.toLocaleString()}</td><td>${badge}</td><td>${momStr(p.mom)}</td><td>${fmt(p.ytdRev)}</td></tr>`;}).join('');
+    document.getElementById('cov-tbl').innerHTML=`<thead><tr><th>Principal</th><th>YTD Calls</th><th>Productive</th><th>Productivity</th><th>MOM</th><th>YTD Revenue</th></tr></thead><tbody>${rows}<tr><td>Total</td><td>${COV_TOTAL.ytdCoverage.toLocaleString()}</td><td>${COV_TOTAL.productiveCalls.toLocaleString()}</td><td><span class="pill pill-a">${COV_TOTAL.productivityPct}%</span></td><td>—</td><td>${fmt(TOTALS.ytdRev)}</td></tr></tbody>`;
+  }
+}
+
+/* ── PROFITABILITY ── */
+function renderProfitability(fp){
+  const isSingle=!!fp;
+  document.getElementById('prof-sub').textContent=isSingle?`${fp.name} · Profitability view`:'All principals · Gross profit & margin';
+  const hm=[...principals].filter(p=>p.grossMarginPct!=null).sort((a,b)=>b.grossMarginPct-a.grossMarginPct)[0];
+  const lm=[...principals].filter(p=>p.grossMarginPct!=null&&p.fullTarget>0).sort((a,b)=>a.grossMarginPct-b.grossMarginPct)[0];
+  if(isSingle){
+    document.getElementById('prof-kpis').innerHTML=`
+      <div class="ytd-card"><div class="lbl">Gross profit (YTD)</div><div class="val up">${fmt(fp.grossProfit||0)}</div><div class="sub neu">${sn(fp.name)}</div></div>
+      <div class="ytd-card"><div class="lbl">Gross margin</div><div class="val ${fp.grossMarginPct>=15?'up':fp.grossMarginPct>=8?'warn':'down'}">${fp.grossMarginPct!=null?fp.grossMarginPct+'%':'—'}</div><div class="sub neu">Portfolio avg: ${TOTALS.grossMarginPct}%</div></div>
+      <div class="ytd-card"><div class="lbl">YTD revenue</div><div class="val">${fmt(fp.ytdRev)}</div><div class="sub neu">GP base</div></div>
+      <div class="ytd-card"><div class="lbl">Margin tier</div><div class="val ${fp.grossMarginPct>=15?'up':fp.grossMarginPct>=8?'warn':'down'}">${fp.grossMarginPct>=15?'Healthy':fp.grossMarginPct>=8?'Moderate':'Thin'}</div><div class="sub neu">vs portfolio benchmark</div></div>
+    `;
+    const mc=fp.grossMarginPct>=15?'rgba(31,208,107,0.75)':fp.grossMarginPct>=8?'rgba(255,168,38,0.75)':'rgba(255,92,122,0.75)';
+    setChart('prof-bar',new Chart(document.getElementById('prof-bar'),{type:'bar',data:{labels:[sn(fp.name),'Portfolio avg'],datasets:[{label:'Gross margin %',data:[fp.grossMarginPct||0,TOTALS.grossMarginPct],backgroundColor:[mc,'rgba(136,136,168,0.4)'],borderRadius:3,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.raw+'%'}}},scales:{x:{ticks:{color:'#8888A8',font:{size:9}},grid:{display:false}},y:{ticks:{callback:v=>v+'%',color:'#8888A8',font:{size:10}},grid:{color:'rgba(136,136,168,0.12)'}}}}}));
+    const mc2=fp.grossMarginPct>=15?'pill-g':fp.grossMarginPct>=8?'pill-a':'pill-r';
+    document.getElementById('prof-tbl').innerHTML=`<thead><tr><th>Principal</th><th>Gross Profit</th><th>Margin %</th><th>YTD Revenue</th><th>Avg Monthly Sales</th></tr></thead><tbody><tr><td>${fp.name}</td><td>${fmt(fp.grossProfit||0)}</td><td><span class="pill ${mc2}">${fp.grossMarginPct!=null?fp.grossMarginPct+'%':'—'}</span></td><td>${fmt(fp.ytdRev)}</td><td>${fmt(fp.avgSales)}</td></tr></tbody>`;
+  } else {
+    document.getElementById('prof-kpis').innerHTML=`
+      <div class="ytd-card"><div class="lbl">Total gross profit</div><div class="val up">${fmt(TOTALS.grossProfit)}</div><div class="sub neu">YTD all principals</div></div>
+      <div class="ytd-card"><div class="lbl">Blended margin</div><div class="val">${TOTALS.grossMarginPct}%</div><div class="sub neu">GP ÷ YTD revenue</div></div>
+      <div class="ytd-card"><div class="lbl">Highest margin</div><div class="val up">${hm?hm.name.split('-')[0]:'—'}</div><div class="sub up">${hm?hm.grossMarginPct+'%':''}</div></div>
+      <div class="ytd-card"><div class="lbl">Lowest margin</div><div class="val down">${lm?lm.name.split('-')[0]:'—'}</div><div class="sub down">${lm?lm.grossMarginPct+'%':''}</div></div>
+    `;
+    const wm=[...principals].filter(p=>p.grossMarginPct!=null).sort((a,b)=>b.grossMarginPct-a.grossMarginPct);
+    setChart('prof-bar',new Chart(document.getElementById('prof-bar'),{type:'bar',data:{labels:wm.map(p=>p.name.split('-')[0]),datasets:[{data:wm.map(p=>p.grossMarginPct),backgroundColor:wm.map(p=>p.grossMarginPct>=15?'rgba(31,208,107,0.75)':p.grossMarginPct>=8?'rgba(255,168,38,0.75)':'rgba(255,92,122,0.75)'),borderRadius:3,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.raw+'%'}}},scales:{x:{ticks:{color:'#8888A8',font:{size:9}},grid:{display:false}},y:{ticks:{callback:v=>v+'%',color:'#8888A8',font:{size:10}},grid:{color:'rgba(136,136,168,0.12)'}}}}}));
+    const rows=[...principals].sort((a,b)=>(b.grossProfit||0)-(a.grossProfit||0)).map(p=>{const mc2=p.grossMarginPct>=15?'pill-g':p.grossMarginPct>=8?'pill-a':'pill-r';return`<tr><td>${p.name}</td><td>${fmt(p.grossProfit||0)}</td><td><span class="pill ${mc2}">${p.grossMarginPct!=null?p.grossMarginPct+'%':'—'}</span></td><td>${fmt(p.ytdRev)}</td><td>${fmt(p.avgSales)}</td></tr>`;}).join('');
+    document.getElementById('prof-tbl').innerHTML=`<thead><tr><th>Principal</th><th>Gross Profit</th><th>Margin %</th><th>YTD Revenue</th><th>Avg Monthly Sales</th></tr></thead><tbody>${rows}<tr><td>Total</td><td>${fmt(TOTALS.grossProfit)}</td><td><span class="pill pill-a">${TOTALS.grossMarginPct}%</span></td><td>${fmt(TOTALS.ytdRev)}</td><td>${fmt(TOTALS.avgSales)}</td></tr></tbody>`;
+  }
+}
+
+/* ── STOCK ── */
+function renderStock(fp){
+  const isSingle=!!fp;
+  document.getElementById('stock-sub').textContent=isSingle?`${fp.name} · Stock view`:'All principals · Opening stock & reorder status';
+  const lowStock=principals.filter(p=>p.stockAction&&p.stockAction.includes('Out of Stock'));
+  if(isSingle){
+    const ac=(fp.stockAction||'—').replace('🟢 ','').replace('🔴 ','').replace('⚪ ','');
+    document.getElementById('stock-kpis').innerHTML=`
+      <div class="ytd-card"><div class="lbl">Stock value</div><div class="val">${fp.stockValue?fmt(fp.stockValue):'—'}</div><div class="sub neu">${fp.stockVolume?fp.stockVolume.toLocaleString()+' units':''}</div></div>
+      <div class="ytd-card"><div class="lbl">Days of cover</div><div class="val ${fp.daysStock<7?'down':fp.daysStock<=21?'up':'warn'}">${fp.daysStock?fp.daysStock+'d':'—'}</div><div class="sub neu">Portfolio avg: ${STOCK_TOTAL.daysStock}d</div></div>
+      <div class="ytd-card"><div class="lbl">Weekly run-rate</div><div class="val">${fp.rrWeekValue?fmt(fp.rrWeekValue):'—'}</div><div class="sub neu">Value per week</div></div>
+      <div class="ytd-card"><div class="lbl">Status</div><div class="val ${fp.stockAction&&fp.stockAction.includes('Out of Stock')?'down':'up'}">${ac}</div><div class="sub neu">Reorder flag</div></div>
+    `;
+    const dc=fp.daysStock<7?'rgba(255,92,122,0.75)':fp.daysStock<=21?'rgba(31,208,107,0.75)':'rgba(255,168,38,0.75)';
+    setChart('stock-bar',new Chart(document.getElementById('stock-bar'),{type:'bar',data:{labels:[sn(fp.name),'Portfolio avg'],datasets:[{label:'Days cover',data:[fp.daysStock||0,STOCK_TOTAL.daysStock],backgroundColor:[dc,'rgba(136,136,168,0.4)'],borderRadius:3,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.raw+'d'}}},scales:{x:{ticks:{color:'#8888A8',font:{size:9}},grid:{display:false}},y:{ticks:{callback:v=>v+'d',color:'#8888A8',font:{size:10}},grid:{color:'rgba(136,136,168,0.12)'}}}}}));
+    document.getElementById('stock-tbl').innerHTML=`<thead><tr><th>Principal</th><th>Stock Value</th><th>Volume</th><th>Days Cover</th><th>RR/Week</th><th>Status</th></tr></thead><tbody><tr><td>${fp.name}</td><td>${fp.stockValue?fmt(fp.stockValue):'—'}</td><td>${fp.stockVolume?fp.stockVolume.toLocaleString():'—'}</td><td>${fp.daysStock?fp.daysStock+'d':'—'}</td><td>${fp.rrWeekValue?fmt(fp.rrWeekValue):'—'}</td><td>${stockPill(fp.stockAction)}</td></tr></tbody>`;
+  } else {
+    document.getElementById('stock-kpis').innerHTML=`
+      <div class="ytd-card"><div class="lbl">Total stock value</div><div class="val">${fmt(STOCK_TOTAL.value)}</div><div class="sub neu">${STOCK_TOTAL.volume.toLocaleString()} units</div></div>
+      <div class="ytd-card"><div class="lbl">Avg days of cover</div><div class="val warn">${STOCK_TOTAL.daysStock}</div><div class="sub neu">Portfolio average</div></div>
+      <div class="ytd-card"><div class="lbl">Weekly run-rate</div><div class="val">${fmt(STOCK_TOTAL.rrWeekValue)}</div><div class="sub neu">Total portfolio</div></div>
+      <div class="ytd-card"><div class="lbl">Stock-out risk</div><div class="val down">${lowStock.length} principal(s)</div><div class="sub down">${lowStock.map(p=>p.name.split('-')[0]).join(', ')}</div></div>
+    `;
+    const ws=[...principals].filter(p=>p.daysStock>0).sort((a,b)=>a.daysStock-b.daysStock);
+    setChart('stock-bar',new Chart(document.getElementById('stock-bar'),{type:'bar',data:{labels:ws.map(p=>p.name.split('-')[0]),datasets:[{data:ws.map(p=>p.daysStock),backgroundColor:ws.map(p=>p.daysStock<7?'rgba(255,92,122,0.75)':p.daysStock<=21?'rgba(31,208,107,0.75)':'rgba(255,168,38,0.75)'),borderRadius:3,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.raw+'d'}}},scales:{x:{ticks:{color:'#8888A8',font:{size:9}},grid:{display:false}},y:{ticks:{callback:v=>v+'d',color:'#8888A8',font:{size:10}},grid:{color:'rgba(136,136,168,0.12)'}}}}}));
+    const rows=[...principals].sort((a,b)=>(b.stockValue||0)-(a.stockValue||0)).map(p=>`<tr><td>${p.name}</td><td>${p.stockValue?fmt(p.stockValue):'—'}</td><td>${p.stockVolume?p.stockVolume.toLocaleString():'—'}</td><td>${p.daysStock?p.daysStock+'d':'—'}</td><td>${p.rrWeekValue?fmt(p.rrWeekValue):'—'}</td><td>${stockPill(p.stockAction)}</td></tr>`).join('');
+    document.getElementById('stock-tbl').innerHTML=`<thead><tr><th>Principal</th><th>Stock Value</th><th>Volume</th><th>Days Cover</th><th>RR/Week</th><th>Status</th></tr></thead><tbody>${rows}<tr><td>Total</td><td>${fmt(STOCK_TOTAL.value)}</td><td>${STOCK_TOTAL.volume.toLocaleString()}</td><td>${STOCK_TOTAL.daysStock}d</td><td>${fmt(STOCK_TOTAL.rrWeekValue)}</td><td><span class="pill pill-g">OK</span></td></tr></tbody>`;
+  }
+}
+
+/* ── H1 BALANCES ── */
+function renderH1(fp){
+  const isSingle=!!fp;
+  document.getElementById('h1-sub').textContent=isSingle?`${fp.name} · H1 balance view`:'All principals · H1 vs mission & balance of month';
+  const surplus=principals.filter(p=>p.balMonth>0).reduce((s,p)=>s+p.balMonth,0);
+  const shortfall=principals.filter(p=>p.balMonth<0).reduce((s,p)=>s+p.balMonth,0);
+  if(isSingle){
+    document.getElementById('h1-kpis').innerHTML=`
+      <div class="ytd-card"><div class="lbl">Balance of month</div><div class="val ${fp.balMonth>=0?'up':'down'}">${fmt(fp.balMonth)}</div><div class="sub ${fp.balMonth>=0?'up':'down'}">${fp.balMonth>=0?'Surplus':'Shortfall'}</div></div>
+      <div class="ytd-card"><div class="lbl">H1 variance</div><div class="val ${fp.h1Variance>=0?'up':'down'}">${fmt(fp.h1Variance)}</div><div class="sub neu">vs H1 mission</div></div>
+      <div class="ytd-card"><div class="lbl">MTD achievement</div><div class="val">${achBadge(fp.achMTD)}</div><div class="sub neu">${fmt(fp.mtdRev)} of ${fmt(fp.mtdTarget)}</div></div>
+      <div class="ytd-card"><div class="lbl">YTD gap</div><div class="val warn">${fp.fullTarget>0?fmt(fp.fullTarget-fp.ytdRev):'—'}</div><div class="sub neu">To hit full target</div></div>
+    `;
+    const bv=+(fp.balMonth/1e6).toFixed(2);
+    setChart('h1-bar',new Chart(document.getElementById('h1-bar'),{type:'bar',data:{labels:[sn(fp.name)],datasets:[{data:[bv],backgroundColor:[bv>=0?'rgba(31,208,107,0.75)':'rgba(255,92,122,0.75)'],borderColor:[bv>=0?'#1FD06B':'#FF5C7A'],borderWidth:1,borderRadius:3,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>(c.raw>=0?'+':'')+c.raw+'M'}}},scales:{x:{ticks:{color:'#8888A8',font:{size:10}},grid:{display:false}},y:{ticks:{callback:v=>v+'M',color:'#8888A8',font:{size:10}},grid:{color:'rgba(136,136,168,0.12)'},border:{dash:[3,3]}}}}}));
+    document.getElementById('h1-tbl').innerHTML=`<thead><tr><th>Principal</th><th>MTD Rev</th><th>MTD Target</th><th>MTD Ach</th><th>Balance</th><th>H1 Sales</th><th>H1 Mission</th><th>H1 Ach</th><th>H1 Variance</th></tr></thead><tbody><tr><td>${fp.name}</td><td>${fmt(fp.mtdRev)}</td><td>${fp.mtdTarget>0?fmt(fp.mtdTarget):'—'}</td><td>${achBadge(fp.achMTD)}</td><td class="${fp.balMonth>=0?'up':'down'}">${fmt(fp.balMonth)}</td><td>${fmt(fp.h1Sales)}</td><td>${fp.h1Mission>0?fmt(fp.h1Mission):'—'}</td><td>${achBadge(fp.h1Achieved)}</td><td class="${fp.h1Variance>=0?'up':'down'}">${fmt(fp.h1Variance)}</td></tr></tbody>`;
+  } else {
+    document.getElementById('h1-kpis').innerHTML=`
+      <div class="ytd-card"><div class="lbl">H1 gap to mission</div><div class="val down">${fmt(TOTALS.h1Variance)}</div><div class="sub down">vs H1 mission</div></div>
+      <div class="ytd-card"><div class="lbl">Total MTD shortfall</div><div class="val down">${fmt(TOTALS.balMonth)}</div><div class="sub down">Net balance of month</div></div>
+      <div class="ytd-card"><div class="lbl">MTD surpluses</div><div class="val up">+${fmt(surplus)}</div><div class="sub up">Above target</div></div>
+      <div class="ytd-card"><div class="lbl">MTD shortfalls</div><div class="val down">${fmt(shortfall)}</div><div class="sub down">Below target</div></div>
+      <div class="ytd-card"><div class="lbl">H2 required</div><div class="val warn">${fmt(TOTALS.fullTarget-TOTALS.ytdRev)}</div><div class="sub warn">To hit full target</div></div>
+      <div class="ytd-card"><div class="lbl">H1 achievement</div><div class="val warn">${TOTALS.h1Achieved}%</div><div class="sub neu">${fmt(TOTALS.h1Sales)} of ${fmt(TOTALS.h1Mission)}</div></div>
+    `;
+    const wt=principals.filter(p=>p.mtdTarget>0);
+    const bd=wt.map(p=>+(p.balMonth/1e6).toFixed(2));
+    setChart('h1-bar',new Chart(document.getElementById('h1-bar'),{type:'bar',data:{labels:wt.map(p=>p.name.split('-')[0]),datasets:[{data:bd,backgroundColor:bd.map(v=>v>=0?'rgba(31,208,107,0.75)':'rgba(255,92,122,0.75)'),borderColor:bd.map(v=>v>=0?'#1FD06B':'#FF5C7A'),borderWidth:1,borderRadius:3,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>(c.raw>=0?'+':'')+c.raw+'M'}}},scales:{x:{ticks:{color:'#8888A8',font:{size:9}},grid:{display:false}},y:{ticks:{callback:v=>v+'M',color:'#8888A8',font:{size:10}},grid:{color:'rgba(136,136,168,0.12)'},border:{dash:[3,3]}}}}}));
+    const rows=[...principals].sort((a,b)=>b.mtdRev-a.mtdRev).map(p=>`<tr><td>${p.name}</td><td>${fmt(p.mtdRev)}</td><td>${p.mtdTarget>0?fmt(p.mtdTarget):'—'}</td><td>${achBadge(p.achMTD)}</td><td class="${p.balMonth>=0?'up':'down'}">${fmt(p.balMonth)}</td><td>${fmt(p.h1Sales)}</td><td>${p.h1Mission>0?fmt(p.h1Mission):'—'}</td><td>${achBadge(p.h1Achieved)}</td><td class="${p.h1Variance>=0?'up':'down'}">${fmt(p.h1Variance)}</td></tr>`).join('');
+    document.getElementById('h1-tbl').innerHTML=`<thead><tr><th>Principal</th><th>MTD Rev</th><th>MTD Target</th><th>MTD Ach</th><th>Balance</th><th>H1 Sales</th><th>H1 Mission</th><th>H1 Ach</th><th>H1 Variance</th></tr></thead><tbody>${rows}<tr><td>Total</td><td>${fmt(TOTALS.mtdRev)}</td><td>${fmt(TOTALS.mtdTarget)}</td><td>${achBadge(TOTALS.achMTD)}</td><td class="down">${fmt(TOTALS.balMonth)}</td><td>${fmt(TOTALS.h1Sales)}</td><td>${fmt(TOTALS.h1Mission)}</td><td>${achBadge(TOTALS.h1Achieved)}</td><td class="down">${fmt(TOTALS.h1Variance)}</td></tr></tbody>`;
+  }
+}
+
+/* ═══════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════ */
+let _originalSource='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
+// Capture own source for the save function. fetch() may fail under file://, so the DOM snapshot above remains the fallback.
+try{
+  fetch(location.href).then(r=>r.text()).then(t=>{if(t)_originalSource=t;}).catch(()=>{});
+}catch(e){}
+
+rebuildNav();
+refreshHeaderBadges();
+updateSummaryBar();
+renderOverview(null);
+const _saveBtn=document.getElementById('saveBtn');
+if(_saveBtn){_saveBtn.classList.add('ready');_saveBtn.removeAttribute('disabled');}
+</script>
+
+<script src="js/app.js"></script>
+</body>
+</html>
